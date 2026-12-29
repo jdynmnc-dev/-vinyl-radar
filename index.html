@@ -71,9 +71,12 @@ async function lookupCover(r){
   const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const match=groups.find(g=>norm(g.title)===norm(r.title))||groups[0];
   if(!match||!match.id)return;
-  const cover='https://coverartarchive.org/release-group/'+match.id+'/front-500';
-  const test=await fetch(cover,{method:'HEAD'});
-  if(!test.ok)return;
+  const artResponse=await fetch('https://coverartarchive.org/release-group/'+match.id,{headers:{'Accept':'application/json'}});
+  if(!artResponse.ok)return;
+  const art=await artResponse.json();
+  const front=(art.images||[]).find(img=>img.front)|| (art.images||[]).find(img=>(img.types||[]).includes('Front'));
+  const cover=front?.thumbnails?.['500']||front?.image;
+  if(!cover)return;
   r.image=cover;
   localStorage.setItem(KEY,JSON.stringify(records));
   render();
