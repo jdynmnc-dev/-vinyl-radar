@@ -1,42 +1,49 @@
 # Vinyl Radar
 
-An iPhone-friendly PWA and self-hostable price tracker for vinyl records.
+A personal UK vinyl watchlist and price tracker built with FastAPI, SQLite and a responsive web interface.
 
-## What works
-- Wishlist with separate editions and retailer offers.
-- Multiple retailer listings per edition.
-- GBP target prices and UK-shipping requirement.
-- Price history stored in SQLite.
-- Scheduled checks of product URLs.
-- Price-drop email alerts when a newly checked price is at or below your target.
-- JSON-LD / Open Graph price extraction, with conservative stock detection.
-- Export and import of the wishlist.
+## Current functionality
 
-## Important limitations
-This is a deployable MVP, not a universal retailer integration. Retailers change page markup, block automated requests, and may prohibit scraping. The checker only reads publicly accessible product pages and structured metadata. A retailer API or affiliate feed is more reliable where available. A page that cannot be parsed is marked as needing attention; the app does not invent a price or stock status.
+- Private app access using HTTP Basic Authentication (`APP_USERNAME` and `APP_PASSWORD`).
+- Add, edit and remove vinyl editions and retailer listing links.
+- Set a target price and record price history.
+- Vinted UK search shortcut and manual retailer listing entry. These open searches on the marketplaces themselves; they do not scrape marketplace search results.
+- Gmail-compatible SMTP alerts using a Google App Password.
+- UK-shipping confirmation on each offer before it can trigger a target-price alert.
+- Persistent SQLite storage when deployed with the included Render disk configuration.
 
-The backend must be hosted and running for scheduled checks and email alerts. The PWA can be installed on iPhone, but iOS web push requires HTTPS and additional push configuration. This MVP uses email alerts.
+## Marketplace scope for the first version
 
-## Run locally
-Requires Python 3.11+.
+- eBay and Amazon are excluded from this MVP. No developer or affiliate registrations are needed.
+- Vinted search opens Vinted UK in a browser. Add individual listing URLs manually to the watchlist.
+- Automated Vinted price checks are disabled because unauthorised scraping is not supported.
+- Other retailer product URLs can be added manually. Price checks depend on the retailer page exposing a compatible price and availability structure; results must be tested and may fail for some shops.
+
+## Local run
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
+source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 uvicorn app:app --host 0.0.0.0 --port 8000
 ```
-Open http://localhost:8000
 
-## Configure
-Set `CHECK_INTERVAL_MINUTES` in `.env` (default 360 = every 6 hours).
-For login, set `APP_USERNAME` and `APP_PASSWORD`. For email alerts, configure SMTP values in `.env`. If SMTP is not configured, price history still updates but no email is sent.
+Set `APP_USERNAME` and `APP_PASSWORD` before starting. The health endpoint `/health` is intentionally unauthenticated for hosting health checks; the app and API require Basic Auth.
 
-Example SMTP settings are provider-specific. Use an app password where required. Do not commit `.env` or share credentials.
+## Gmail SMTP
 
-## Deploy
-Deploy this folder to a Python host that supports a persistent disk and a continuously running web process. Set environment variables from `.env.example`, use HTTPS, and keep the SQLite database on persistent storage. The app requires HTTP Basic authentication using `APP_USERNAME` and `APP_PASSWORD`; configure both in the hosting provider before using the app. The `/health` endpoint is intentionally unauthenticated for the host health check. Use a long, unique password and do not commit real credentials to GitHub.
+Use these Render environment variables:
 
-## Retailer coverage
-The default retailer list is a starter list, not a guarantee that every site can be parsed or ships to every UK postcode. Add a direct product URL for each offer and confirm the retailer's UK delivery terms. Shipping eligibility and shipping cost can vary by product and destination. The app records your UK-shipping confirmation per offer; it cannot infer a guaranteed delivery promise from every retailer page.
+- `SMTP_HOST=smtp.gmail.com`
+- `SMTP_PORT=587`
+- `SMTP_USERNAME=your-full-gmail-address`
+- `SMTP_PASSWORD=your-16-character-google-app-password`
+- `SMTP_FROM=your-full-gmail-address`
+- `USER_EMAIL=where-alerts-should-be-sent`
+
+Create a Google App Password with 2-Step Verification enabled. Never commit `.env`, app passwords, API keys or credentials to GitHub.
+
+## Render
+
+Use the included `render.yaml` as a Blueprint. Configure all `sync: false` environment variables in the Render dashboard. The persistent disk is mounted at `/var/data`.

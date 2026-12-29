@@ -100,8 +100,13 @@ def get_jsonld_product(soup):
     return {}
 
 def extract_price(url):
-    host=urlparse(url).netloc.lower()
+    host=urlparse(url).netloc.lower().split(":",1)[0]
     if not host: raise ValueError("Invalid product URL")
+    # Do not scrape marketplaces whose terms or API access rules require an authorised integration.
+    if host == "vinted.co.uk" or host.endswith(".vinted.co.uk"):
+        raise ValueError("Vinted automated checks are disabled. Open the saved listing and review its price manually; automated scraping is not authorised by Vinted's UK terms.")
+    if host == "ebay.co.uk" or host.endswith(".ebay.co.uk") or host == "amazon.co.uk" or host.endswith(".amazon.co.uk"):
+        raise ValueError("Official marketplace API access is not configured. Open the saved listing and review its price manually until API access is approved and connected.")
     headers={"User-Agent":"Mozilla/5.0 (compatible; VinylRadar/1.0; +personal price tracker)"}
     r=requests.get(url,headers=headers,timeout=18)
     r.raise_for_status()
