@@ -59,7 +59,32 @@ nav{position:fixed;bottom:0;left:0;right:0;background:#15151b;border-top:1px sol
 <script>
 const KEY='vinylRadarLocalV1';let records=[];let editingId=null;
 const $=id=>document.getElementById(id);
-function load(){try{records=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(records))records=[]}catch(e){records=[]}render()}
+async function lookupCover(r){
+ if(!r||r.image||!r.artist||!r.title)return;
+ try{
+  const query='releasegroup:"'+r.title.replace(/["\\]/g,' ')+'" AND artist:"'+r.artist.replace(/["\\]/g,' ')+'"';
+  const url='https://musicbrainz.org/ws/2/release-group/?query='+encodeURIComponent(query)+'&fmt=json&limit=5';
+  const response=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(!response.ok)return;
+  const data=await response.json();
+  const groups=data['release-groups']||[];
+  const norm=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const match=groups.find(g=>norm(g.title)===norm(r.title))||groups[0];
+  if(!match||!match.id)return;
+  const cover='https://coverartarchive.org/release-group/'+match.id+'/front-500';
+  const test=await fetch(cover,{method:'HEAD'});
+  if(!test.ok)return;
+  r.image=cover;
+  localStorage.setItem(KEY,JSON.stringify(records));
+  render();
+ }catch(e){console.warn('Album artwork lookup failed',e)}
+}
+async function lookupMissingCovers(){
+ for(const r of records){
+  if(!r.image){await lookupCover(r);await new Promise(resolve=>setTimeout(resolve,1100))}
+ }
+}
+function load(){try{records=JSON.parse(localStorage.getItem(KEY)||'[]');if(!Array.isArray(records))records=[]}catch(e){records=[]}render();lookupMissingCovers()}
 function save(){localStorage.setItem(KEY,JSON.stringify(records));render()}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -71,7 +96,7 @@ function editRecord(id){let r=records.find(x=>x.id===id);if(!r)return;editingId=
 function openOffer(id){$('offerForm').reset();$('offerForm').elements.recordId.value=id;$('offerModal').classList.add('open')}
 function openPrice(rid,oid){let f=$('priceForm');f.reset();f.elements.recordId.value=rid;f.elements.offerId.value=oid;$('priceModal').classList.add('open')}
 function closeModal(id){$(id).classList.remove('open')}
-$('recordForm').addEventListener('submit',e=>{e.preventDefault();let f=e.target;let obj={artist:f.artist.value.trim(),title:f.title.value.trim(),edition:f.edition.value.trim(),target:f.target.value===''?null:Number(f.target.value),catalogue:f.catalogue.value.trim(),image:f.image.value.trim()};if(editingId){Object.assign(records.find(r=>r.id===editingId),obj)}else records.unshift({...obj,id:uid(),offers:[],created:new Date().toISOString()});save();closeModal('recordModal')});
+$('recordForm').addEventListener('submit',e=>{e.preventDefault();let f=e.target;let obj={artist:f.artist.value.trim(),title:f.title.value.trim(),edition:f.edition.value.trim(),target:f.target.value===''?null:Number(f.target.value),catalogue:f.catalogue.value.trim(),image:f.image.value.trim()};if(editingId){Object.assign(records.find(r=>r.id===editingId),obj)}else records.unshift({...obj,id:uid(),offers:[],created:new Date().toISOString()});save();closeModal('recordModal');let saved=editingId?records.find(r=>r.id===editingId):records[0];if(saved&&!saved.image)lookupCover(saved)});
 $('offerForm').addEventListener('submit',e=>{e.preventDefault();let f=e.target,r=records.find(x=>x.id===f.recordId.value);if(!r)return;let url=f.url.value.trim();if(url&&!/^https?:\/\//i.test(url)){alert('Please enter a full web address starting with https://');return}r.offers.push({id:uid(),retailer:f.retailer.value.trim(),url,note:f.note.value.trim(),history:[]});save();closeModal('offerModal')});
 $('priceForm').addEventListener('submit',e=>{e.preventDefault();let f=e.target,r=records.find(x=>x.id===f.recordId.value),o=r?.offers.find(x=>x.id===f.offerId.value);if(!o)return;let price=Number(f.price.value),shipping=Number(f.shipping.value||0);o.history.push({price,shipping,total:price+shipping,status:f.status.value.trim(),date:new Date().toISOString()});save();closeModal('priceModal')});
 function deleteRecord(id){if(!confirm('Delete this record and all its listings and price history?'))return;records=records.filter(r=>r.id!==id);save()}
